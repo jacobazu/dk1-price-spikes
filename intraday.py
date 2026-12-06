@@ -1,5 +1,5 @@
-﻿"""Part 4 of RULES.md, laptop only: Nord Pool intraday statistics may not be published, so only daily sums and trade
-results are written (results/intraday_days.csv, results/intraday_trade.csv). No hourly intraday price leaves here.
+"""Part 4 of RULES.md, laptop only: Nord Pool intraday statistics may not be published, so only daily sums and trade
+results are written (results/intraday_*.csv). No hourly intraday price leaves here.
     python intraday.py <path to nordpool_intraday.csv>
 """
 import json
@@ -47,5 +47,15 @@ trade = trade.reindex(days.index).fillna({"hours": 0, "eur": 0, "losing": 0}).ro
 Path("results").mkdir(exist_ok=True)
 days.to_csv("results/intraday_days.csv")
 trade.to_csv("results/intraday_trade.csv")
+
+# from the desk: three choices on 3 and 4 Dec, daily totals
+desk = []
+for d in ("2026-12-03", "2026-12-04"):
+    x = s[s["date"] == d]
+    ev = x[x["hour"].between(17, 21)]
+    desk += [dict(date=d, choice="all", hours=len(x), eur=round(x["eur"].sum())),
+             dict(date=d, choice="evening", hours=len(ev), eur=round(ev["eur"].sum())),
+             dict(date=d, choice="none", hours=0, eur=0)]
+pd.DataFrame(desk).to_csv("results/intraday_desk.csv", index=False)
 print(days.to_string())
 print(trade.to_string())
