@@ -1,0 +1,33 @@
+# parts 1 to 3 of RULES.md from public data. runs on a change to the scripts, saves results
+name: spikes
+
+on:
+  push:
+    branches: [main]
+    paths: ["spikes.py", "chart.py", ".github/workflows/spikes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python spikes.py
+        env:
+          ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
+      - run: python chart.py
+      - name: Save results
+        run: |
+          git config user.name jacobazu
+          git config user.email jacobqazizada12@gmail.com
+          git add results
+          git diff --cached --quiet || git commit -m "spikes"
+          git pull --rebase && git push
