@@ -1,4 +1,4 @@
-﻿"""Parts 1 to 3 of RULES.md: the 2 to 5 Dec hours, day-ahead against imbalance when day-ahead is far over the model,
+"""Parts 1 to 3 of RULES.md: the 2 to 5 Dec hours, day-ahead against imbalance when day-ahead is far over the model,
 and the backtest error by price and German wind. Public data only. Writes results/."""
 import io
 import json
@@ -15,6 +15,8 @@ from scipy import stats
 
 FIRST, LAST = "2025-10-01", "2026-12-05"
 EVENT = ("2026-12-02", "2026-12-05")
+DESK = ["2026-12-03", "2026-12-04"]
+BLOCKS = {"morning": range(6, 12), "day": range(12, 17), "evening": range(17, 22)}
 TZ = "Europe/Copenhagen"
 EDS = "https://api.energidataservice.dk/dataset"
 ENTSOE = "https://web-api.tp.entsoe.eu/api"
@@ -95,9 +97,9 @@ def entsoe_points(xml, value):
     return d.groupby("time", as_index=False)["v"].mean()  # copies of the same price averaged
 
 
-def entsoe(doc, area, value, extra):
+def entsoe(doc, area, value, extra, spans=None):
     out = []
-    for a, b in months():
+    for a, b in spans or months():
         xml = entsoe_get({"documentType": doc, "in_Domain": area, "out_Domain": area,
                           "periodStart": f"{a:%Y%m%d%H00}", "periodEnd": f"{b:%Y%m%d%H00}", **extra})
         out.append(entsoe_points(xml, value))
@@ -106,9 +108,9 @@ def entsoe(doc, area, value, extra):
     return pd.concat(out).drop_duplicates("time").rename(columns={"v": "x"})
 
 
-def wind_fc(area):
-    on = entsoe("A69", area, "quantity", {"processType": "A01", "psrType": "B19"})
-    off = entsoe("A69", area, "quantity", {"processType": "A01", "psrType": "B18"})
+def wind_fc(area, process="A01", spans=None):
+    on = entsoe("A69", area, "quantity", {"processType": process, "psrType": "B19"}, spans)
+    off = entsoe("A69", area, "quantity", {"processType": process, "psrType": "B18"}, spans)
     w = on.merge(off, on="time", how="outer", suffixes=("_on", "_off"))
     return pd.DataFrame({"time": w["time"], "x": w["x_on"].fillna(0) + w["x_off"].fillna(0)})
 
@@ -134,6 +136,8 @@ def load():
                                        "ExchangeSweden"]))
     de = cached("de", lambda: entsoe("A44", DE, "price.amount", {}))
     wdk = cached("wind_fc_dk1", lambda: wind_fc(DK1))
+    event = [(pd.Timestamp(EVENT[0]) - pd.Timedelta(days=1), pd.Timestamp(EVENT[1]) + pd.Timedelta(days=1))]
+    wid = cached("wind_id_dk1", lambda: wind_fc(DK1, "A40", event))  # intraday, latest version held
     wde = cached("wind_fc_de", lambda: wind_fc(DE))
 
     prod["wind"] = prod["OffshoreWindPower"] + prod["OnshoreWindPower"]
@@ -143,6 +147,7 @@ def load():
                        columns={"ExchangeGermany": "flow_de", "ExchangeNorway": "flow_no", "ExchangeSweden": "flow_se"}),
                    hourly(de, ["x"]).rename(columns={"x": "de"}),
                    hourly(wdk, ["x"]).rename(columns={"x": "wind_fc_dk1"}),
+                   hourly(wid, ["x"]).rename(columns={"x": "wind_id_dk1"}),
                    hourly(wde, ["x"]).rename(columns={"x": "wind_fc_de"})], axis=1).reset_index()
     h = h[(h["date"] >= FIRST) & (h["date"] <= LAST)]
 
@@ -208,12 +213,37 @@ def part3(h):
 
 def part1(h):
     e = h[(h["date"] >= EVENT[0]) & (h["date"] <= EVENT[1])]
-    cols = ["date", "hour", "da", "model", "de", "imb", "wind_fc_dk1", "wind", "wind_fc_de", "flow_de", "flow_no",
-            "flow_se"]
+    cols = ["date", "hour", "da", "model", "de", "imb", "wind_fc_dk1", "wind_id_dk1", "wind", "wind_fc_de", "flow_de",
+            "flow_no", "flow_se"]
     e[cols].round(1).to_csv(RES / "event.csv", index=False)
+
+
+def desk(h):
+    tests = json.load(open(RES / "tests.json"))["sets"]["over_100"]
+    low = pd.read_csv(RES / "bias_wind.csv").set_index("band").loc["under 5"]
+    out = {"over_100": {k: tests[k] for k in ("mean", "p", "days")}, "low_wind_error": float(low["error"]),
+           "low_wind_hours": int(low["hours"]), "days": {}}
+    for d in DESK:
+        x = h[h["date"] == d].copy()
+        x["flag"] = (x["da"] - x["model"]) > 100
+        x["block"] = x["hour"].map({hr: b for b, hrs in BLOCKS.items() for hr in hrs})
+        back = x["da"] - x["imb"]  # sold at day-ahead, settled at imbalance
+        blocks = {b: {"da": round(g["da"].mean(), 1), "imb": round(g["imb"].mean(), 1),
+                      "wind_fc": round(g["wind_fc_dk1"].mean()), "wind_id": round(g["wind_id_dk1"].mean()),
+                      "wind": round(g["wind"].mean())} for b, g in x.groupby("block")}
+        out["days"][d] = {
+            "model": round(x["model"].mean(), 1), "da": round(x["da"].mean(), 1),
+            "wind_fc_de": round(x["wind_fc_de"].mean()), "wind_fc_dk1": round(x["wind_fc_dk1"].mean()),
+            "flagged": int(x["flag"].sum()), "blocks": blocks,
+            "imbalance_exit": {"all": round(back[x["flag"]].sum()), "hours_all": int(x["flag"].sum()),
+                               "evening": round(back[x["flag"] & (x["block"] == "evening")].sum()),
+                               "hours_evening": int((x["flag"] & (x["block"] == "evening")).sum()), "none": 0}}
+    (RES / "desk.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out)[:600])
 
 
 h = load()
 part1(h)
 part2(h)
 part3(h)
+desk(h)
