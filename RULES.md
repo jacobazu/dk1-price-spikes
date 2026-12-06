@@ -56,3 +56,28 @@ Backtest only, shown, no test. Error = day-ahead minus model.
   back at the VWAP of the last 3 hours. Result per day in EUR, hours traded, hours lost, worst hour, and the largest
   move against the sale inside an hour (intraday high minus first trade). No fees, no slippage.
 - Shown, no test: two days is too few.
+
+## 6 Dec 2026, from the desk
+
+### What it is
+
+3 and 4 Dec 2026 walked through in four steps, the way a desk would: what could be seen, the call, what happened.
+Each call is marked **known then** (only data that existed before the decision) or **hindsight** (picked after
+seeing the day). Shown, no test.
+
+### Steps
+
+1. Before the auction (12:00 Danish time the day before). My forecast for the day; German and DK1 wind forecasts,
+   ENTSO-E day-ahead (these are published around the auction and may have come after it, so marked as such); the
+   backtest error in hours with German wind forecast under 5 GW (part 3). Call: expect day-ahead above my forecast;
+   known then only if the wind forecasts were out before the auction.
+2. Auction result. Day-ahead against my forecast per hour; the part 2 result for 100+. Call, known then: a small
+   short in the flagged hours, sized as 1 MW per hour.
+3. Which hours. Hourly day-ahead and imbalance price; DK1 wind, day-ahead forecast (ENTSO-E A69, process A01)
+   against the intraday forecast (same, process A40) and actual. The intraday forecast is the latest version
+   ENTSO-E holds, not necessarily what was on screen at the time, so it is marked as such. Hours split into morning
+   (06 to 11), day (12 to 16) and evening (17 to 21).
+4. Three choices, per day, in EUR for 1 MW per flagged hour, from part 4's trade (first intraday trade to the last
+   3 hours' VWAP), laptop only, daily totals: short every flagged hour (known then), short only flagged evening hours
+   (hindsight), no trade. The same three again with the imbalance price as the exit instead of intraday (public data:
+   day-ahead minus imbalance).
