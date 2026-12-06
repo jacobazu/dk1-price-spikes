@@ -1,0 +1,127 @@
+{
+ "first": "2025-10-01",
+ "last": "2026-12-05",
+ "main": "over_100",
+ "sets": {
+  "all": {
+   "hours": 10271,
+   "days": 428,
+   "mean": -1.4,
+   "median": 9.69,
+   "share_above": 0.603,
+   "t": -1.05,
+   "p": 0.2965,
+   "conclude": true,
+   "split": {
+    "backtest": {
+     "hours": 8999,
+     "days": 375,
+     "mean": -0.38,
+     "median": 10.75,
+     "share_above": 0.618,
+     "t": -0.27,
+     "p": 0.7883
+    },
+    "live": {
+     "hours": 1272,
+     "days": 53,
+     "mean": -8.64,
+     "median": -0.0,
+     "share_above": 0.496,
+     "t": -2.17,
+     "p": 0.0344
+    }
+   }
+  },
+  "over_50": {
+   "hours": 462,
+   "days": 101,
+   "mean": 10.22,
+   "median": 14.05,
+   "share_above": 0.615,
+   "t": 1.07,
+   "p": 0.2859,
+   "conclude": true,
+   "split": {
+    "backtest": {
+     "hours": 270,
+     "days": 74,
+     "mean": 15.19,
+     "median": 15.16,
+     "share_above": 0.659,
+     "t": 1.21,
+     "p": 0.2284
+    },
+    "live": {
+     "hours": 192,
+     "days": 27,
+     "mean": 3.23,
+     "median": 10.87,
+     "share_above": 0.552,
+     "t": 0.22,
+     "p": 0.8294
+    }
+   }
+  },
+  "over_100": {
+   "hours": 112,
+   "days": 33,
+   "mean": 43.26,
+   "median": 47.39,
+   "share_above": 0.634,
+   "t": 1.79,
+   "p": 0.0828,
+   "conclude": true,
+   "split": {
+    "backtest": {
+     "hours": 73,
+     "days": 28,
+     "mean": 28.76,
+     "median": 10.19,
+     "share_above": 0.603,
+     "t": 0.88,
+     "p": 0.3847
+    },
+    "live": {
+     "hours": 39,
+     "days": 5,
+     "mean": 70.41,
+     "median": 77.5,
+     "share_above": 0.692,
+     "t": 2.31,
+     "p": 0.0824
+    }
+   }
+  },
+  "over_150": {
+   "hours": 57,
+   "days": 16,
+   "mean": 64.91,
+   "median": 77.5,
+   "share_above": 0.596,
+   "t": 1.68,
+   "p": 0.1127,
+   "conclude": false,
+   "split": {
+    "backtest": {
+     "hours": 27,
+     "days": 12,
+     "mean": 53.22,
+     "median": 43.42,
+     "share_above": 0.519,
+     "t": 0.74,
+     "p": 0.4725
+    },
+    "live": {
+     "hours": 30,
+     "days": 4,
+     "mean": 75.42,
+     "median": 110.99,
+     "share_above": 0.667,
+     "t": 1.92,
+     "p": 0.15
+    }
+   }
+  }
+ }
+}
