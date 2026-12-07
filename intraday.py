@@ -3,6 +3,7 @@ results are written (results/intraday_*.csv). No hourly intraday price leaves he
     python intraday.py <path to nordpool_intraday.csv>
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import requests
 
 FIRST, LAST = "2026-11-22", "2026-12-05"
 OVER = 100
-PRICE_REPO = "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master"
+PRICE_REPO = os.environ.get("PRICE_REPO", "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master")
 
 np_ = pd.read_csv(sys.argv[1])
 np_ = np_[np_["source"] == "Nord Pool"]
