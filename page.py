@@ -13,7 +13,7 @@ MODEL, DE, WIND, IMB = "#1b9e77", "#7570b3", "#d95f02", "#a8a29e"
 NO, SE = "#1f78b4", "#e6ab02"
 GREEN, RED = "#15803d", "#b91c1c"
 PLOTLY_JS = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"
-REPO = "https://github.com/jacobazu/dk1-price-spikes"
+REPO = "https://codeberg.org/jacobazu/dk1-price-spikes"
 
 tests = json.load(open("results/tests.json"))
 period = json.load(open("results/bias_period.json"))
@@ -178,7 +178,7 @@ html = f"""<!DOCTYPE html>
 </style></head>
 <body>
 <header><h1>DK1 price spikes (WIP)</h1><p>Day-ahead far above my forecast, and the price at delivery</p>
-<span class="links"><a href="https://jacobazu.github.io/">jacobazu.github.io</a><a href="{REPO}">code</a></span></header>
+<span class="links"><a href="https://jacobq.dk/">jacobq.dk</a><a href="{REPO}">code</a></span></header>
 <main>{body}</main>
 <footer>Data: <a href="https://www.energidataservice.dk">Energi Data Service</a> (Energinet, CC BY 4.0),
 <a href="https://transparency.entsoe.eu">ENTSO-E</a>. Intraday: Nord Pool, daily sums only. Updated {updated}.</footer>

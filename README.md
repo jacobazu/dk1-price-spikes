@@ -4,7 +4,7 @@ On Thu 3 and Fri 4 Dec 2026 DK1 day-ahead averaged 553 and 489 EUR/MWh, with a p
 said 290 and 348. I wanted to see if the price comes back down before delivery when day-ahead clears this far
 above my forecast.
 
-Page: [jacobazu.github.io/dk1-price-spikes](https://jacobazu.github.io/dk1-price-spikes/)
+Page: [jacobq.dk/dk1-price-spikes](https://jacobq.dk/dk1-price-spikes/)
 
 ![2 to 5 Dec 2026, hourly](results/event.png)
 
@@ -69,7 +69,7 @@ here ([results/intraday_days.csv](results/intraday_days.csv), [results/intraday_
 - Day-ahead, imbalance prices, wind and flows: [Energi Data Service](https://www.energidataservice.dk), source:
   Energinet, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - German day-ahead and wind forecasts: [ENTSO-E Transparency Platform](https://transparency.entsoe.eu).
-- My forecast: [dk1-price-forecasting](https://github.com/jacobazu/dk1-price-forecasting).
+- My forecast: [dk1-price-forecasting](https://codeberg.org/jacobazu/dk1-price-forecasting).
 - Intraday: Nord Pool, daily results only.
 
 ## License
