@@ -189,6 +189,7 @@ def part2(h):
         r = measures(s)
         r["conclude"] = r["days"] >= 20
         r["split"] = {src: measures(s[s["source"] == src]) for src in ("backtest", "live") if (s["source"] == src).any()}
+        r["before"] = measures(s[s["date"] < DESK[0]])  # the history as it was before 3 Dec
         out["sets"][name] = r
     (RES / "tests.json").write_text(json.dumps(out, indent=1))
     keep = u[u["gap"] > 50][["date", "hour", "da", "model", "imb", "source"]].round(2)

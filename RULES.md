@@ -81,3 +81,8 @@ seeing the day). Shown, no test.
    3 hours' VWAP), laptop only, daily totals: short every flagged hour (known then), short only flagged evening hours
    (hindsight), no trade. The same three again with the imbalance price as the exit instead of intraday (public data:
    day-ahead minus imbalance).
+
+## 8 Dec 2026
+
+Each set in part 2 is also measured on the hours before 3 Dec 2026 only, the history as it stood before the two
+days in "from the desk". Same measures, in `tests.json` as `before`.

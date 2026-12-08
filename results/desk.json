@@ -1,0 +1,85 @@
+{
+ "over_100": {
+  "mean": 43.26,
+  "p": 0.0828,
+  "days": 33
+ },
+ "low_wind_error": 12.3,
+ "low_wind_hours": 1464,
+ "days": {
+  "2026-12-03": {
+   "model": 289.6,
+   "da": 553.0,
+   "wind_fc_de": 4582,
+   "wind_fc_dk1": 858,
+   "flagged": 15,
+   "blocks": {
+    "day": {
+     "da": 791.4,
+     "imb": 573.0,
+     "wind_fc": 686,
+     "wind_id": 773,
+     "wind": 1114
+    },
+    "evening": {
+     "da": 721.2,
+     "imb": 476.9,
+     "wind_fc": 611,
+     "wind_id": 622,
+     "wind": 1088
+    },
+    "morning": {
+     "da": 615.8,
+     "imb": 916.0,
+     "wind_fc": 773,
+     "wind_id": 1049,
+     "wind": 1310
+    }
+   },
+   "imbalance_exit": {
+    "all": 463,
+    "hours_all": 15,
+    "evening": 1221,
+    "hours_evening": 5,
+    "none": 0
+   }
+  },
+  "2026-12-04": {
+   "model": 347.7,
+   "da": 488.7,
+   "wind_fc_de": 2831,
+   "wind_fc_dk1": 572,
+   "flagged": 13,
+   "blocks": {
+    "day": {
+     "da": 641.9,
+     "imb": 535.2,
+     "wind_fc": 444,
+     "wind_id": 496,
+     "wind": 510
+    },
+    "evening": {
+     "da": 543.7,
+     "imb": 388.6,
+     "wind_fc": 471,
+     "wind_id": 450,
+     "wind": 624
+    },
+    "morning": {
+     "da": 593.4,
+     "imb": 474.2,
+     "wind_fc": 543,
+     "wind_id": 608,
+     "wind": 771
+    }
+   },
+   "imbalance_exit": {
+    "all": 1780,
+    "hours_all": 13,
+    "evening": 540,
+    "hours_evening": 3,
+    "none": 0
+   }
+  }
+ }
+}
