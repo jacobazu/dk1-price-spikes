@@ -266,8 +266,9 @@ story = (
         f"the two days. On {T1} DK1 even cleared above Germany ({n(D1['da'])} against {n(mean.loc[d1, 'de'])}) while "
         f"sending {gw(-mean.loc[d1, 'flow_de'])} GW south and taking in {gw(mean.loc[d1, 'flow_no'])} GW from Norway "
         f"and {gw(mean.loc[d1, 'flow_se'])} GW from Sweden.",
-        "None of that tells me why the price ended where it did. But the low wind was in the forecasts around the "
-        "auction, so the obvious next question was how my own forecast usually does when Germany is short of wind.")
+        "None of that explains the price on its own. What it gave me was a place to start. The low wind was visible in "
+        "the forecasts around the auction, so if my model has a weak spot, days like these are where I would expect to "
+        "find it. That is where I looked next.")
 
     + "<h2>First, my own forecast</h2>"
     + p(f"Before blaming the market I looked at my model. Over the backtest, {day(period['first'])} to "
@@ -277,24 +278,23 @@ story = (
         f"{pw.loc['under 5', 'error']:+.1f} in hours with less than 5 GW forecast, {pw.loc['over 40', 'error']:+.1f} "
         f"with more than 40 GW.")
     + bias()
-    + p(f"So the direction on {T1} was no surprise. Low German wind was in the forecasts around the auction, and the "
-        f"backtest said it should push the price above my forecast. By about {pw.loc['under 5', 'error']:.0f} EUR/MWh. "
-        f"The miss was {n(D1['da'] - D1['model'])}.",
-        "That is worth keeping in mind for the rest. A big gap between the auction and my forecast could mean the market "
-        "overshot. It could also mean my model is weak exactly when prices are high. From the gap alone I can't tell "
-        "which.")
+    + p(f"So the direction on {T1} was no surprise. In the backtest my forecast ran low in hours with little German "
+        f"wind. By about {pw.loc['under 5', 'error']:.0f} EUR/MWh. The miss was {n(D1['da'] - D1['model'])}.",
+        f"That leaves two ways to read a gap like {T1}'s. One is that the market overshot, and the auction price was "
+        f"higher than the hour turned out to be worth. The other is that my model underestimates expensive hours, and "
+        f"the auction was about right. From the gap alone I can't tell which.")
 
     + "<h2>Does the price come back down?</h2>"
-    + p("That left the question I started with. If some of these gaps are the market overshooting, it should show up "
-        "later, when the hour is delivered. The imbalance price is the natural place to look: it is what anyone off plan "
-        "pays or gets in the hour itself. So I decided to compare the two prices hour by hour, and to see whether the "
-        "comparison changes when the auction has cleared far above my forecast.",
-        f"I started with every hour from {day(tests['first'])} to {day(tests['last'])} as a baseline. Over all "
-        f"{n(al['hours'])} hours the two are about level: day-ahead ends {-al['mean']:.1f} below the imbalance price on "
-        f"average, with a median of {al['median']:+.1f}. Then I kept only the hours where the auction cleared at least "
-        f"50, 100 and 150 above my forecast.")
+    + p("The two readings say different things about delivery. If the market overshot, the price should tend to come "
+        "down by the time the hour is delivered. If it is mostly my model, the auction should be about right on average, "
+        "and there is nothing to come down from. The imbalance price is the natural place to check: it is what anyone off "
+        "plan pays or gets in the hour itself. So I compared the two prices hour by hour.",
+        f"First a baseline. Across every hour from {day(tests['first'])} to {day(tests['last'])}, all {n(al['hours'])} "
+        f"of them, the two prices are about level: day-ahead ends {-al['mean']:.1f} below the imbalance price on "
+        f"average, with a median of {al['median']:+.1f}. On an ordinary hour there is nothing to see. Then I narrowed it "
+        f"down to the hours where the auction cleared at least 50, 100 and 150 above my forecast.")
     + lights()
-    + p(f"Read down the table and the averages go the way I hoped. In hours where the auction cleared 50 or more above "
+    + p(f"Reading down the table, the averages move the way I would expect if the market sometimes overshoots. In hours where the auction cleared 50 or more above "
         f"my forecast, the imbalance price ended about {o50['mean']:.0f} below day-ahead on average. At 100 or more it "
         f"was about {o100['mean']:.0f}, and {o100['share_above']:.0%} of those hours ended with the imbalance price under "
         f"day-ahead. At 150 or more, about {o150['mean']:.0f}. The bigger the gap, the further below it ended.",
@@ -316,10 +316,12 @@ story = (
     + split()
 
     + "<h2>Two days, one idea</h2>"
-    + p(f"Averages only go so far. They say what tends to happen over many hours, but not what it is like to hold the "
-        f"position on a given day, or how much one bad hour can cost. {T1} and {T2} are the days that started this, and "
-        f"both are in the live record, with my forecast saved before the auction. So they are a chance to watch the "
-        f"idea play out hour by hour.",
+    + p(f"Averages only go so far when the question is whether something could be traded. A signal is held one day at "
+        f"a time. The mean says nothing about how the result is spread across hours, how often a day goes against you, "
+        f"or how much one bad hour can cost, and those decide whether a signal is usable at all. You only see them by "
+        f"going through days.",
+        f"{T1} and {T2} started this, and both are in the live record, with my forecast saved before the auction. So I "
+        f"went through them hour by hour.",
         "Say I had acted on it. The simplest version: in every hour where the auction cleared more than 100 above my "
         "forecast, go short 1 MW and close it before delivery. Once the auction has cleared you can no longer sell at its "
         "price, so the trade I can actually test is in the intraday market: sell at the first intraday trade for the hour "
@@ -349,9 +351,11 @@ story = (
         f"hours came to {n(ie1['all'], True)}.")
 
     + f"<h2>{long2}</h2>"
-    + p(f"{T2} is the useful comparison, because on paper it looked like {T1}. Germany's wind forecast was even lower, {gw(D2['wind_fc_de'])} GW, the auction "
-        f"cleared {n(D2['da'] - D2['model'])} over my forecast on average, and {D2['flagged']} hours were flagged. This "
-        f"time the price came down. Over the day the imbalance price ended {n(mean.loc[d2, 'da'] - mean.loc[d2, 'imb'])} "
+    + p(f"{T2} is a fair second test, because on everything I could see before delivery it looked like {T1}. "
+        f"Germany's wind forecast was even lower, {gw(D2['wind_fc_de'])} GW against {gw(D1['wind_fc_de'])}. The auction "
+        f"cleared {n(D2['da'] - D2['model'])} over my forecast on average, against {n(D1['da'] - D1['model'])}. The "
+        f"signal flagged {D2['flagged']} hours, against {D1['flagged']}. Same signal, same 1 MW per hour.",
+        f"This time the price came down. Over the day the imbalance price ended {n(mean.loc[d2, 'da'] - mean.loc[d2, 'imb'])} "
         f"below day-ahead, and intraday traded {dv[d2]:.0f} below it on average. The short made "
         f"{n(t2['eur'], True)} EUR with {'no losing hour' if t2['losing'] == 0 else f'{t2.losing:.0f} losing hours'}, "
         f"and the largest move against it inside an hour was {n(t2['worst_move'])}. Day-ahead minus imbalance came to "
