@@ -24,12 +24,15 @@ bp = pd.read_csv("results/bias_price.csv")
 bw = pd.read_csv("results/bias_wind.csv")
 days = pd.read_csv("results/intraday_days.csv")
 trade = pd.read_csv("results/intraday_trade.csv")
+dk = json.load(open("results/desk.json"))
+idk = pd.read_csv("results/intraday_desk.csv")
+BLOCKS = {"morning": (6, 11), "day": (12, 16), "evening": (17, 21)}
 
 
-def style(fig, height, hover="x unified", top=10):
+def style(fig, height, hover="x unified", top=10, legend_y=-0.08):
     fig.update_layout(height=height, margin=dict(l=10, r=10, t=top, b=10), font=dict(family=FONT, color=GREY, size=12),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode=hover,
-                      legend=dict(orientation="h", x=0, y=-0.08, font=dict(color=INK)))
+                      legend=dict(orientation="h", x=0, y=legend_y, font=dict(color=INK)))
     fig.update_xaxes(showgrid=False, linecolor=LINE)
     fig.update_yaxes(gridcolor=GRID, zerolinecolor=LINE)
     return fig.to_html(full_html=False, include_plotlyjs=False, config=dict(displayModeBar=False, responsive=True))
@@ -38,6 +41,18 @@ def style(fig, height, hover="x unified", top=10):
 def day(d):
     t = pd.Timestamp(d)
     return f"{t.day} {t:%b %Y}"
+
+
+def wd(d):
+    return f"{pd.Timestamp(d):%a %d %b}"
+
+
+def n(v, sign=False):
+    return f"{v:+,.0f}" if sign else f"{v:,.0f}"
+
+
+def gw(v):
+    return f"{v / 1000:.1f}"
 
 
 def event():
@@ -74,8 +89,9 @@ def lights():
     rows = [light("All hours", s["all"])] + [light(f"Day-ahead {k.split('_')[1]}+ over my forecast", s[k])
                                              for k in ("over_50", "over_100", "over_150")]
     head = ("<tr><th></th><th class='n'>Hours</th><th class='n'>Days</th><th class='n'>Mean</th><th class='n'>Median</th>"
-            "<th class='n'>Above 0</th><th class='n'>p</th><th></th></tr>")
-    return f"<p class='sub'>EUR/MWh, hours clustered by day</p><table>{head}{''.join(rows)}</table>"
+            "<th class='n'>Imbalance under day-ahead</th><th class='n'>p</th><th></th></tr>")
+    return (f"<p class='sub'>Day-ahead minus imbalance price, EUR/MWh, {day(tests['first'])} to {day(tests['last'])}</p>"
+            f"<table>{head}{''.join(rows)}</table>")
 
 
 def split():
@@ -142,16 +158,254 @@ def trades():
             f"where day-ahead is 100+ over my forecast. No trade on the other {quiet} days.</p><table>{head}{rows}</table>")
 
 
-def section(title, body):
-    return f"<h2>{title}</h2>{body}"
+def flagged():
+    fig = make_subplots(rows=1, cols=len(dk["days"]), subplot_titles=[wd(d) for d in dk["days"]], horizontal_spacing=0.06,
+                        shared_yaxes=True)
+    for i, d in enumerate(dk["days"], start=1):
+        x = e[e["date"] == d]
+        flag = x[(x["da"] - x["model"]) > 100]
+        fig.add_trace(go.Scatter(x=x["hour"], y=x["model"], name="My forecast", line=dict(color=MODEL, width=2, dash="dash"),
+                                 showlegend=i == 1, hovertemplate="%{y:.0f}"), 1, i)
+        fig.add_trace(go.Scatter(x=x["hour"], y=x["da"], name="Day-ahead", line=dict(color=INK, width=2.5),
+                                 showlegend=i == 1, hovertemplate="%{y:.0f}"), 1, i)
+        fig.add_trace(go.Scatter(x=flag["hour"], y=flag["da"], mode="markers", name="100+ over, short 1 MW",
+                                 marker=dict(color=RED, size=8), showlegend=i == 1, hoverinfo="skip"), 1, i)
+    fig.update_yaxes(title="EUR/MWh", col=1)
+    fig.update_xaxes(title="hour", dtick=3)
+    fig.update_annotations(font=dict(color=INK, size=13))
+    return style(fig, 330, top=34, legend_y=-0.3)
 
 
-body = (section(f"Day-ahead minus imbalance price, {day(tests['first'])} to {day(tests['last'])}", lights())
-        + section("Each hour where day-ahead was 50+ over my forecast", scatter())
-        + section("Backtest and live months apart", split())
-        + section(f"{day(e['date'].min())} to {day(e['date'].max())}, hourly", event())
-        + section(f"Where my forecast misses, backtest {day(period['first'])} to {day(period['last'])}", bias())
-        + section(f"Intraday, {day(days['date'].min())} to {day(days['date'].max())}", intraday() + trades()))
+def first_day():
+    d = list(dk["days"])[0]
+    x = e[e["date"] == d]
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.6, 0.4])
+    for b, (a, z) in BLOCKS.items():
+        fig.add_vrect(x0=a - 0.5, x1=z + 0.5, fillcolor=GRID, line_width=0, layer="below")
+        fig.add_annotation(x=(a + z) / 2, y=1.04, yref="paper", text=b, showarrow=False, font=dict(color=GREY, size=11))
+    for col, name, c, w, dash, row in [("imb", "Imbalance price", IMB, 2, None, 1), ("da", "Day-ahead", INK, 2.5, None, 1),
+                                        ("wind_fc_dk1", "DK1 wind, day-ahead forecast", WIND, 1.5, "dot", 2),
+                                        ("wind_id_dk1", "DK1 wind, intraday forecast", WIND, 1.5, "dash", 2),
+                                        ("wind", "DK1 wind", WIND, 2.5, None, 2)]:
+        div = 1000 if row == 2 else 1
+        fig.add_trace(go.Scatter(x=x["hour"], y=x[col] / div, name=name, line=dict(color=c, width=w, dash=dash),
+                                 hovertemplate="%{y:.0f}" if div == 1 else "%{y:.2f}"), row, 1)
+    fig.update_yaxes(title="EUR/MWh", row=1)
+    fig.update_yaxes(title="GW", row=2)
+    fig.update_xaxes(title="hour", dtick=3, row=2)
+    bl = dk["days"][d]["blocks"]
+    rows = "".join(f"<tr><td>{b} ({BLOCKS[b][0]:02d} to {BLOCKS[b][1]:02d})</td><td class='n'>{v['da'] - v['imb']:+.0f}</td>"
+                   f"<td class='n'>{v['wind_fc']}</td><td class='n'>{v['wind_id']}</td><td class='n'>{v['wind']}</td></tr>"
+                   for b, v in sorted(bl.items(), key=lambda kv: BLOCKS[kv[0]][0]))
+    head = ("<tr><th></th><th class='n'>Day-ahead minus imbalance</th><th class='n'>Wind forecast, day-ahead, MW</th>"
+            "<th class='n'>Intraday forecast, MW</th><th class='n'>Actual, MW</th></tr>")
+    return style(fig, 420, top=24) + f"<table>{head}{rows}</table>"
+
+
+def choices():
+    names = {"all": "every flagged hour", "evening": "evening only", "none": "no trade"}
+    fig = make_subplots(rows=1, cols=len(dk["days"]), subplot_titles=[wd(d) for d in dk["days"]], shared_yaxes=True,
+                        horizontal_spacing=0.06)
+    for i, d in enumerate(dk["days"], start=1):
+        ie = dk["days"][d]["imbalance_exit"]
+        it = idk[idk["date"] == d].set_index("choice")
+        fig.add_trace(go.Bar(x=[names[k] for k in names], y=[it.loc[k, "eur"] for k in names], name="Bought back intraday",
+                             marker_color=INK, showlegend=i == 1, hovertemplate="%{y:+.0f} EUR<extra></extra>"), 1, i)
+        fig.add_trace(go.Bar(x=[names[k] for k in names], y=[ie[k] for k in names], name="Day-ahead minus imbalance",
+                             marker_color=IMB, showlegend=i == 1, hovertemplate="%{y:+.0f} EUR<extra></extra>"), 1, i)
+    fig.update_yaxes(title="EUR, 1 MW per hour", col=1)
+    fig.update_annotations(font=dict(color=INK, size=13))
+    return style(fig, 340, top=34, legend_y=-0.2)
+
+
+def p(*text):
+    return "".join(f"<p>{t}</p>" for t in text)
+
+
+# the numbers the text uses, all from results/
+s = tests["sets"]
+o50, o100, o150, al = s["over_50"], s["over_100"], s["over_150"], s["all"]
+before = o100["before"]
+d1, d2 = list(dk["days"])
+D1, D2 = dk["days"][d1], dk["days"][d2]
+T1, T2 = f"{pd.Timestamp(d1):%A}", f"{pd.Timestamp(d2):%A}"
+long1, long2 = f"{T1} {pd.Timestamp(d1).day} {pd.Timestamp(d1):%B}", f"{T2} {pd.Timestamp(d2).day} {pd.Timestamp(d2):%B}"
+wed = (pd.Timestamp(d1) - pd.Timedelta(days=1))
+W = f"{wed:%A}"
+mean = e.groupby("date").mean(numeric_only=True)
+x1 = e[e["date"] == d1]
+spike = x1.loc[x1["imb"].idxmax()]
+two = e[e["date"].isin([d1, d2])]
+m1, ev1 = D1["blocks"]["morning"], D1["blocks"]["evening"]
+ie1, ie2 = D1["imbalance_exit"], D2["imbalance_exit"]
+a1 = idk[idk["date"] == d1].set_index("choice")["eur"]
+a2 = idk[idk["date"] == d2].set_index("choice")["eur"]
+tr = trade.set_index("date")
+t1, t2 = tr.loc[d1], tr.loc[d2]
+dv = days.set_index("date")["da_minus_vwap"]
+pb, pw = bp.set_index("band"), bw.set_index("band")
+flag = D1["flagged"] + D2["flagged"]
+live = o100["split"]["live"]
+bt = o100["split"]["backtest"]
+hrs = lambda b: f"{BLOCKS[b][0]:02d} to {BLOCKS[b][1]:02d}"
+
+story = (
+    p(f"At noon on {W} {wed.day} {wed:%B} the day-ahead auction for {T1} cleared in western Denmark (DK1) at "
+      f"{n(D1['da'])} EUR/MWh on average, with one hour at {n(x1['da'].max())}. My forecast for the day had said "
+      f"{n(D1['model'])}. The next day went the same way: {n(D2['da'])} from the auction, {n(D2['model'])} from me.",
+      "A miss like that first makes me ask what my model got wrong. It also made me wonder about something else. The "
+      "auction is only the first price for an hour. After it, the intraday market keeps trading until shortly before "
+      "delivery, and in the hour itself every MWh that is off plan is settled at Energinet's imbalance price. So when "
+      "the auction clears far above my forecast, does the price come back down by delivery? And could the size of the "
+      "gap tell me that in advance?",
+      "The four days around it, hour by hour:")
+    + event()
+    + p(f"The wind is the first thing that stands out. Germany's wind forecast fell from "
+        f"{gw(mean.loc[wed.strftime('%Y-%m-%d'), 'wind_fc_de'])} GW on average on {W} to {gw(D1['wind_fc_de'])} GW on "
+        f"{T1} and {gw(D2['wind_fc_de'])} GW on {T2}, and DK1 had only about {gw(two['wind'].mean())} GW of its own over "
+        f"the two days. On {T1} DK1 even cleared above Germany ({n(D1['da'])} against {n(mean.loc[d1, 'de'])}) while "
+        f"sending {gw(-mean.loc[d1, 'flow_de'])} GW south and taking in {gw(mean.loc[d1, 'flow_no'])} GW from Norway "
+        f"and {gw(mean.loc[d1, 'flow_se'])} GW from Sweden.",
+        "None of that tells me why the price ended where it did. But the low wind was in the forecasts around the "
+        "auction, so the obvious next question was how my own forecast usually does when Germany is short of wind.")
+
+    + "<h2>First, my own forecast</h2>"
+    + p(f"Before blaming the market I looked at my model. Over the backtest, {day(period['first'])} to "
+        f"{day(period['last'])}, it is close at normal prices and too low at high ones. Below 100 EUR/MWh it is off by "
+        f"{pb.loc['under 100', 'error']:+.1f} on average. In the {pb.loc['over 400', 'hours']} hours above 400 it was "
+        f"{pb.loc['over 400', 'error']:.0f} too low. It also runs low when Germany is short of wind: "
+        f"{pw.loc['under 5', 'error']:+.1f} in hours with less than 5 GW forecast, {pw.loc['over 40', 'error']:+.1f} "
+        f"with more than 40 GW.")
+    + bias()
+    + p(f"So the direction on {T1} was no surprise. Low German wind was in the forecasts around the auction, and the "
+        f"backtest said it should push the price above my forecast. By about {pw.loc['under 5', 'error']:.0f} EUR/MWh. "
+        f"The miss was {n(D1['da'] - D1['model'])}.",
+        "That is worth keeping in mind for the rest. A big gap between the auction and my forecast could mean the market "
+        "overshot. It could also mean my model is weak exactly when prices are high. From the gap alone I can't tell "
+        "which.")
+
+    + "<h2>Does the price come back down?</h2>"
+    + p("That left the question I started with. If some of these gaps are the market overshooting, it should show up "
+        "later, when the hour is delivered. The imbalance price is the natural place to look: it is what anyone off plan "
+        "pays or gets in the hour itself. So I decided to compare the two prices hour by hour, and to see whether the "
+        "comparison changes when the auction has cleared far above my forecast.",
+        f"I started with every hour from {day(tests['first'])} to {day(tests['last'])} as a baseline. Over all "
+        f"{n(al['hours'])} hours the two are about level: day-ahead ends {-al['mean']:.1f} below the imbalance price on "
+        f"average, with a median of {al['median']:+.1f}. Then I kept only the hours where the auction cleared at least "
+        f"50, 100 and 150 above my forecast.")
+    + lights()
+    + p(f"Read down the table and the averages go the way I hoped. In hours where the auction cleared 50 or more above "
+        f"my forecast, the imbalance price ended about {o50['mean']:.0f} below day-ahead on average. At 100 or more it "
+        f"was about {o100['mean']:.0f}, and {o100['share_above']:.0%} of those hours ended with the imbalance price under "
+        f"day-ahead. At 150 or more, about {o150['mean']:.0f}. The bigger the gap, the further below it ended.",
+        f"None of it clears the usual 5% bar, though. At 50 or more the p-value is {o50['p']:.2f}. The 100+ row comes "
+        f"closest at {o100['p']:.2f}, which is still short of it, and 150+ has only {o150['days']} days, too few to "
+        f"conclude anything. Hours on the same day move together, so I count the evidence by day: {o100['hours']} hours "
+        f"turn into {o100['days']} days, and a few of those days carry much of the average.")
+    + "<p class='sub'>Each dot is one hour that cleared 50 or more over my forecast. Above the line the imbalance price "
+      "ended under day-ahead.</p>" + scatter()
+    + p(f"Then I noticed a problem with my own sample. It runs to {day(tests['last'])}, so {T1} and {T2} are in it: "
+        f"{flag} of the {o100['hours']} hours at 100 or more. Using only the hours before {pd.Timestamp(d1).day} "
+        f"{pd.Timestamp(d1):%B}, which is what the history looked like on {W} afternoon, the average is "
+        f"{before['mean']:+.0f} (median {before['median']:+.0f}), p = {before['p']:.2f} on {before['days']} days. "
+        f"Weaker, and much less clear.",
+        f"Most of the history is also backtest: forecasts my model made afterwards for past days. In the live months, "
+        f"with forecasts saved before each auction, the 100+ hours ended {live['mean']:.0f} over the imbalance price "
+        f"against {bt['mean']:.0f} in the backtest months. That live figure rests on {live['days']} days, and {T1} and "
+        f"{T2} are two of them.")
+    + split()
+
+    + "<h2>Two days, one idea</h2>"
+    + p(f"Averages only go so far. They say what tends to happen over many hours, but not what it is like to hold the "
+        f"position on a given day, or how much one bad hour can cost. {T1} and {T2} are the days that started this, and "
+        f"both are in the live record, with my forecast saved before the auction. So they are a chance to watch the "
+        f"idea play out hour by hour.",
+        "Say I had acted on it. The simplest version: in every hour where the auction cleared more than 100 above my "
+        "forecast, go short 1 MW and close it before delivery. Once the auction has cleared you can no longer sell at its "
+        "price, so the trade I can actually test is in the intraday market: sell at the first intraday trade for the hour "
+        "and buy back at the average price of its last three hours of trading. Next to it I show day-ahead minus the "
+        "imbalance price for the same hours. That one measures how far the price moved. Nobody could have sold at the "
+        "auction price after seeing it.",
+        f"The idea flagged {D1['flagged']} hours on {T1} and {D2['flagged']} on {T2}, most of each day from morning to "
+        f"evening.")
+    + flagged()
+
+    + f"<h2>{long1}</h2>"
+    + p(f"{T1} did not go the way the history suggested. The trouble was the morning. At {spike['hour']:02.0f}:00 the "
+        f"auction had cleared at {n(spike['da'])}, and the imbalance price ended at {n(spike['imb'])}. Against "
+        f"imbalance, that one hour cost {n(spike['imb'] - spike['da'])} on a 1 MW short. Across the morning "
+        f"({hrs('morning')}) the imbalance price ended {m1['imb'] - m1['da']:.0f} above day-ahead on average. The "
+        f"evening went the other way: from {hrs('evening')} it ended {ev1['da'] - ev1['imb']:.0f} below.")
+    + first_day()
+    + p(f"I checked whether wind could have warned me. In the evening DK1 wind came in {ev1['wind'] - ev1['wind_fc']:.0f} "
+        f"MW above its day-ahead forecast, and ENTSO-E's intraday wind forecast had only "
+        f"{ev1['wind_id'] - ev1['wind_fc']:+.0f} MW of that. So no warning there. The morning had more wind than "
+        f"forecast as well ({n(m1['wind'])} MW against {n(m1['wind_fc'])}), and the imbalance price still went up. I "
+        f"don't know what drove that morning, and this data can't say.",
+        f"The intraday market hardly moved off the auction that day: day-ahead minus the intraday average price was "
+        f"{dv[d1]:+.1f} over the 24 hours. The short made {n(t1['eur'], True)} EUR over the {t1['hours']:.0f} hours, but "
+        f"{t1['losing']:.0f} of them lost money, the worst by {n(-t1['worst'])} EUR, and in one hour the intraday price at "
+        f"some point stood {n(t1['worst_move'])} above where the short was sold. Day-ahead minus imbalance for the same "
+        f"hours came to {n(ie1['all'], True)}.")
+
+    + f"<h2>{long2}</h2>"
+    + p(f"{T2} is the useful comparison, because on paper it looked like {T1}. Germany's wind forecast was even lower, {gw(D2['wind_fc_de'])} GW, the auction "
+        f"cleared {n(D2['da'] - D2['model'])} over my forecast on average, and {D2['flagged']} hours were flagged. This "
+        f"time the price came down. Over the day the imbalance price ended {n(mean.loc[d2, 'da'] - mean.loc[d2, 'imb'])} "
+        f"below day-ahead, and intraday traded {dv[d2]:.0f} below it on average. The short made "
+        f"{n(t2['eur'], True)} EUR with {'no losing hour' if t2['losing'] == 0 else f'{t2.losing:.0f} losing hours'}, "
+        f"and the largest move against it inside an hour was {n(t2['worst_move'])}. Day-ahead minus imbalance came to "
+        f"{n(ie2['all'], True)}.")
+
+    + "<h2>Same signal, two outcomes</h2>"
+    + choices()
+    + p(f"Looking back at {T1} it is tempting to make a new plan: skip the morning, short only the evening. On {T1} that "
+        f"would have made {n(a1['evening'], True)} instead of {n(a1['all'], True)}. On {T2} the same plan made "
+        f"{n(a2['evening'], True)} against {n(a2['all'], True)}. A plan picked from one day did not carry to the next.",
+        f"Both days started from the same signal, and on both the auction cleared well above my forecast. What differed "
+        f"was what happened between the auction and delivery. On {T2} the price moved down toward my forecast. On {T1} "
+        f"intraday traded at about the auction level on average, and at delivery the imbalance price jumped in the morning and fell in "
+        f"the evening. Nothing I had on {W} separated the two days.")
+
+    + "<h2>What I learned</h2>"
+    + p(f"So, does the price come back down when the auction clears far above my forecast? In this history it leans "
+        f"that way, more so the bigger the gap, but the evidence is thin. At 100 or more the p-value is "
+        f"{o100['p']:.2f} with {T1} and {T2} in the sample and {before['p']:.2f} without them, and a handful of days "
+        f"carry the average. Part of the pattern may also come from my own model being too low whenever prices are "
+        f"high, and a gap between my forecast and the auction mixes the two.",
+        f"The two days add what the averages can't show. The same signal, at the same size, made money on both days, but on "
+        f"{T1} {t1['losing']:.0f} of {t1['hours']:.0f} hours lost and the morning went the wrong way at imbalance before "
+        f"the evening pulled it back. Hours picked with hindsight from one day did not carry to the next. Two days are far "
+        f"too few to call this a strategy.",
+        "What stays with me is that the auction is a forecast too: everyone's best guess at noon the day before. On both "
+        "days it was far above mine. On one, delivery moved toward me. On the other, it first moved further away. The "
+        "real question is whether the auction's own misses carry information about what happens at delivery, and so "
+        "far the data only hints at an answer.")
+)
+
+details = (
+    "<h2>Details</h2>"
+    + p(f"Day-ahead and imbalance prices are hourly averages of the quarter-hours, Danish time. An hour counts only if "
+        f"all four imbalance quarters have a price. My forecast is the mean of three models from "
+        f"<a href='https://codeberg.org/jacobazu/dk1-price-forecasting'>dk1-price-forecasting</a>: backtest to "
+        f"{day(period['last'])}, then the live forecast saved before each auction. Backfilled days are left out. The "
+        f"p-values are two-sided t-tests on the mean of day-ahead minus imbalance, with standard errors clustered by "
+        f"delivery day. Sets with fewer than 20 days are shown without a conclusion. "
+        f"<a href='{REPO}/src/branch/main/RULES.md'>Method</a>, "
+        f"<a href='{REPO}/src/branch/main/results/tests.json'>numbers</a>.")
+    + f"<h3>Intraday, {day(days['date'].min())} to {day(days['date'].max())}</h3>"
+    + p("Nord Pool does not allow publishing its intraday data, so this part runs on my laptop and only daily results "
+        "are here.")
+    + intraday() + trades()
+    + "<h3>Limits</h3><ul>"
+      "<li>Most of the history is backtest, forecasts made afterwards for past days.</li>"
+      "<li>ENTSO-E's day-ahead wind forecasts were fetched later and may have changed after the auction. The intraday "
+      "wind forecast is the latest version ENTSO-E holds, which may differ from what was on screen at the time.</li>"
+      "<li>The imbalance price is what an unbalanced position pays at delivery. Day-ahead minus imbalance measures the "
+      "move; nobody can sell at the day-ahead price after seeing it.</li>"
+      "<li>Intraday: the first trade can be thin. No fees, no slippage.</li></ul>"
+)
+
 updated = datetime.now(timezone.utc).strftime("%d %b %Y")
 
 html = f"""<!DOCTYPE html>
@@ -159,27 +413,30 @@ html = f"""<!DOCTYPE html>
 <title>DK1 price spikes</title>
 <script src="{PLOTLY_JS}"></script>
 <style>
-  body {{ margin: 0; color: {INK}; font: 15px/1.55 {FONT}; background: #fff; }}
+  body {{ margin: 0; color: {INK}; font: 16px/1.6 {FONT}; background: #fff; }}
   header {{ padding: 16px 24px 14px; border-bottom: 1px solid #e7e5e4; display: flex; flex-wrap: wrap; align-items: baseline;
            gap: 4px 24px; }}
   header h1 {{ font-size: 18px; font-weight: 600; margin: 0; }}
   header p {{ margin: 0; color: {GREY}; }}
   header .links {{ margin-left: auto; font-size: 14px; }}
   header .links a {{ color: {GREY}; text-decoration: none; margin-left: 18px; }} header .links a:hover {{ color: {INK}; }}
-  main {{ max-width: 1100px; margin: 0 auto; padding: 8px 24px 24px; }}
-  h2 {{ font-size: 16px; font-weight: 600; margin: 30px 0 8px; }}
-  .sub {{ color: {GREY}; font-size: 13px; margin: 0 0 6px; }}
-  table {{ border-collapse: collapse; width: 100%; font-size: 14px; }}
+  main {{ max-width: 1000px; margin: 0 auto; padding: 8px 24px 24px; }}
+  main > p, main > ul {{ max-width: 680px; }}
+  h2 {{ font-size: 19px; font-weight: 600; margin: 40px 0 8px; }}
+  h3 {{ font-size: 16px; font-weight: 600; margin: 26px 0 6px; }}
+  a {{ color: {INK}; }}
+  .sub {{ color: {GREY}; font-size: 13px; margin: 14px 0 6px; }}
+  table {{ border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0 10px; }}
   th, td {{ text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid #e7e5e4; }}
   th {{ color: {GREY}; font-weight: 500; font-size: 13px; }} .n {{ text-align: right; font-variant-numeric: tabular-nums; }}
   .dot {{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }}
-  footer {{ max-width: 1100px; margin: 0 auto; padding: 0 24px 28px; color: {GREY}; font-size: 13px; }}
+  footer {{ max-width: 1000px; margin: 0 auto; padding: 0 24px 28px; color: {GREY}; font-size: 13px; }}
   footer a {{ color: {GREY}; }}
 </style></head>
 <body>
-<header><h1>DK1 price spikes (WIP)</h1><p>Day-ahead far above my forecast, and the price at delivery</p>
+<header><h1>DK1 price spikes (WIP)</h1><p>When day-ahead clears far above my forecast, where does the price end up?</p>
 <span class="links"><a href="https://jacobq.dk/">jacobq.dk</a><a href="{REPO}">code</a></span></header>
-<main>{body}</main>
+<main>{story}{details}</main>
 <footer>Data: <a href="https://www.energidataservice.dk">Energi Data Service</a> (Energinet, CC BY 4.0),
 <a href="https://transparency.entsoe.eu">ENTSO-E</a>. Intraday: Nord Pool, daily sums only. Updated {updated}.</footer>
 </body></html>"""
