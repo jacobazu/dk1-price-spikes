@@ -12,7 +12,7 @@ import requests
 
 FIRST, LAST = "2026-11-22", "2026-12-05"
 OVER = 100
-PRICE_REPO = os.environ.get("PRICE_REPO", "https://raw.githubusercontent.com/jacobazu/dk1-price-forecasting/master")
+PRICE_REPO = (os.environ.get("PRICE_REPO") or "https://codeberg.org/jacobazu/dk1-price-forecasting/raw/branch/master").rstrip("/")
 
 np_ = pd.read_csv(sys.argv[1])
 np_ = np_[np_["source"] == "Nord Pool"]
