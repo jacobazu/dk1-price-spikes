@@ -128,7 +128,7 @@ own misses carry information about what happens at delivery, and so far the data
 - Day-ahead, imbalance prices, wind and flows: [Energi Data Service](https://www.energidataservice.dk), source:
   Energinet, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - German day-ahead and wind forecasts: [ENTSO-E Transparency Platform](https://transparency.entsoe.eu).
-- My forecast: [dk1-price-forecasting](https://codeberg.org/jacobazu/dk1-price-forecasting).
+- My forecast: [dk1-price-forecasting](https://github.com/jacobazu/dk1-price-forecasting).
 - Intraday: Nord Pool, daily results only.
 
 ## License

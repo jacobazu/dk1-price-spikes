@@ -13,7 +13,7 @@ MODEL, DE, WIND, IMB = "#1b9e77", "#7570b3", "#d95f02", "#a8a29e"
 NO, SE = "#1f78b4", "#e6ab02"
 GREEN, RED = "#15803d", "#b91c1c"
 PLOTLY_JS = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"
-REPO = "https://codeberg.org/jacobazu/dk1-price-spikes"
+REPO = "https://github.com/jacobazu/dk1-price-spikes"
 
 tests = json.load(open("results/tests.json"))
 period = json.load(open("results/bias_period.json"))
@@ -391,7 +391,7 @@ details = (
     "<h2>Details</h2>"
     + p(f"Day-ahead and imbalance prices are hourly averages of the quarter-hours, Danish time. An hour counts only if "
         f"all four imbalance quarters have a price. My forecast is the mean of three models from "
-        f"<a href='https://codeberg.org/jacobazu/dk1-price-forecasting'>dk1-price-forecasting</a>: backtest to "
+        f"<a href='https://github.com/jacobazu/dk1-price-forecasting'>dk1-price-forecasting</a>: backtest to "
         f"{day(period['last'])}, then the live forecast saved before each auction. Backfilled days are left out. The "
         f"p-values are two-sided t-tests on the mean of day-ahead minus imbalance, with standard errors clustered by "
         f"delivery day. Sets with fewer than 20 days are shown without a conclusion. "
